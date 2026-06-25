@@ -16,26 +16,27 @@
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
 
-\title{Paper Title}
+\title{Implementation of a 16-bit Fixed-Point CNN Accelerator on FPGA for Image Classification}
 
-\author{\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
+\author{\IEEEauthorblockN{1\textsuperscript{st} Igi Ardiyanto}
 \IEEEauthorblockA{\textit{Department of Electrical and} \\
 	\textit{Information Engineering}\\ \textit{Universitas Gadjah Mada} \\
 	Yogyakarta, Indonesia \\
-	email address or ORCID}
+	igi@ugm.ac.id}
 \and
-\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
+\IEEEauthorblockN{2\textsuperscript{nd} Agus Bejo}
 \IEEEauthorblockA{\textit{Department of Electrical and} \\
 	\textit{Information Engineering}\\ \textit{Universitas Gadjah Mada} \\
 	Yogyakarta, Indonesia \\
-	email address or ORCID}
+	agusbj@ugm.ac.id}
 \and
-\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
+\IEEEauthorblockN{3\textsuperscript{rd} Alex Cinatra Hutasoit}
 \IEEEauthorblockA{\textit{Department of Electrical and} \\
 	\textit{Information Engineering}\\ \textit{Universitas Gadjah Mada} \\
 	Yogyakarta, Indonesia \\
-	email address or ORCID}
+	alexcinatrahutasoit@mail.ugm.ac.id}
 }
+
 
 \maketitle
 
@@ -212,15 +213,7 @@ Layer-wise evaluation in the thesis shows that the early convolution and pooling
 
 \subsection{Accuracy Evaluation}
 
-The Python model reaches 97.2\% accuracy in the model evaluation stage. The Verilog fixed-point implementation is evaluated using 100 samples per label and compared against the Python reference behavior for the same inference flow. Because the Python accuracy and Verilog simulation accuracy are evaluated on different scopes, the comparison should be interpreted as an implementation consistency check rather than a strict one-to-one benchmark over an identical test set.
-
-\begin{figure}[htbp]
-\centerline{\safeincludegraphics[width=0.48\textwidth]{gambar/accuracy-verilog-python.png}}
-\caption{Accuracy comparison between Python reference model and Verilog fixed-point implementation.}
-\label{fig:accuracy_comparison}
-\end{figure}
-
-Fig.~\ref{fig:accuracy_comparison} summarizes the comparison between the Python reference model and the Verilog fixed-point implementation. On the evaluated Verilog samples, the accuracy is within the range of 0.95 to 1.00, with an average of approximately 98.1\%. The argmax output remains consistent with the Python baseline for the evaluated samples. This result indicates that the fixed-point numerical differences observed in intermediate layers do not significantly alter the final classification decision in the tested scenario.
+The Python model achieves 98.2\% training accuracy and 97.2\% test accuracy. The Verilog fixed-point implementation is evaluated using 100 samples for each label and compared against the Python model output for the same input samples. For all evaluated labels, the Verilog implementation predicts exactly the same classes as the Python model. Although the fixed-point output values are slightly shifted from the Python values due to quantization, rounding, truncation, and accumulated MAC operations, the shift does not change the final argmax classification result in the evaluated samples.
 
 \subsection{Resource Utilization}
 
