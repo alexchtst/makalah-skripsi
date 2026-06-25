@@ -1,0 +1,320 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{array}
+\newcommand{\safeincludegraphics}[2][]{%
+    \IfFileExists{#2}{\includegraphics[#1]{#2}}{\fbox{\texttt{#2}}}%
+}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Paper Title}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
+\IEEEauthorblockA{\textit{Department of Electrical and} \\
+	\textit{Information Engineering}\\ \textit{Universitas Gadjah Mada} \\
+	Yogyakarta, Indonesia \\
+	email address or ORCID}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
+\IEEEauthorblockA{\textit{Department of Electrical and} \\
+	\textit{Information Engineering}\\ \textit{Universitas Gadjah Mada} \\
+	Yogyakarta, Indonesia \\
+	email address or ORCID}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
+\IEEEauthorblockA{\textit{Department of Electrical and} \\
+	\textit{Information Engineering}\\ \textit{Universitas Gadjah Mada} \\
+	Yogyakarta, Indonesia \\
+	email address or ORCID}
+}
+
+\maketitle
+
+\begin{abstract}
+This paper presents a 16-bit fixed-point Convolutional Neural Network (CNN) accelerator implemented on a Digilent Arty A7-100T FPGA for image classification. A Python-trained CNN model is mapped to Verilog using Q2.14 fixed-point representation, MAC-based convolution, pipelined datapaths, time-multiplexed computation, and valid-ready streaming between layers. The design is verified through layer-wise comparison between the Python reference model and Verilog simulation, then evaluated in terms of accuracy, resource utilization, timing, latency, throughput, and estimated power. The implemented accelerator produces the final dense-layer output in 3802 clock cycles, equivalent to 38.02 $\mu$s at 100 MHz. In the integrated system, the design uses 235 of 240 available DSP48E1 slices and has an estimated total on-chip power of 1.099 W, showing that the proposed accelerator is feasible for FPGA-based inference while being primarily constrained by DSP availability.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Convolutional Neural Network, FPGA, fixed-point arithmetic, hardware accelerator, image classification, embedded vision
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Convolutional Neural Networks (CNNs) are widely used in image classification because they can automatically extract hierarchical spatial features from image data. This capability makes CNNs suitable for visual recognition tasks such as pattern, object, and character classification \cite{Elharrouss2022BackbonesReviewFE,AlexNetPaper}. However, CNN inference requires many multiply-accumulate (MAC) operations, especially in convolution layers. This computational demand becomes a challenge when CNNs are deployed in embedded or real-time systems with limited power, memory, and computation resources.
+
+CPU and GPU platforms can execute CNN workloads, but both have limitations for embedded inference. CPUs provide flexibility but are less efficient for highly parallel convolution workloads. GPUs provide high throughput, but their power consumption and system overhead are not always suitable for small-batch or low-power edge applications \cite{Che2009AcceleratingAA,Qasaimeh2019ComparingEE,GPUBATCHINFERENCE}. Therefore, a hardware platform with deterministic latency, customized datapaths, and efficient arithmetic is required.
+
+FPGA devices are suitable for CNN acceleration because they allow computation to be implemented as dedicated hardware datapaths. Operations such as convolution, pooling, fully connected computation, and argmax can be mapped to DSP slices, LUTs, FFs, BRAMs, shift registers, and finite-state machines. In addition, fixed-point arithmetic can reduce the cost of numerical computation compared with floating-point arithmetic \cite{Guo2019FPGANNAcceleratorSurvey,Abdelouahab2018CNNFPGASurvey}.
+
+This paper summarizes the implementation of a 16-bit fixed-point CNN accelerator on FPGA for image classification. The main contributions are: (1) implementation of a compact CNN model using Q2.14 fixed-point arithmetic, (2) hardware mapping of convolution, pooling, fully connected, and argmax stages, (3) use of pipelining, time-multiplexing, FIFO buffering, and valid-ready streaming to manage resource constraints, and (4) evaluation of Python--Verilog functional consistency, prediction accuracy, resource utilization, timing, latency, throughput, and estimated power.
+
+\section{Related Work}
+
+FPGA-based CNN accelerators have been widely studied as an alternative to CPU and GPU inference platforms. Zhang et al. discussed design-space optimization for FPGA-based CNN accelerators, emphasizing the balance between computation, memory access, and resource allocation \cite{Zhang2015OptimizingCNNFPGA}. Qiu et al. implemented a CNN accelerator on an embedded FPGA platform using 16-bit fixed-point computation and showed the importance of parallel MAC structures for CNN inference \cite{Qiu2016GoingDeeperFPGA}. Solovyev et al. demonstrated a fixed-point CNN implementation for real-time video processing on FPGA, including camera input and VGA display integration \cite{Solovyev2019FixedPointCNN}.
+
+Quantization is an important technique for reducing the cost of CNN inference on hardware. Limited-precision arithmetic can reduce memory usage and simplify arithmetic units, but it may introduce numerical error due to rounding, clipping, and reduced precision \cite{Gupta2015LimitedPrecision,Lin2016FixedPointQuantization}. Integer-only and fixed-point inference methods have also been studied to support efficient neural network deployment on embedded platforms \cite{Jacob2018Quantization,Goyal2021FixedPointCNN}.
+
+Embedded vision systems often combine image acquisition, memory buffering, processing, and display. FPGA-based OV7670 camera and VGA systems have been demonstrated for real-time video applications \cite{Navaneethan2022OV7670VGA,Dodi2022FPGARealTimeCameraVGA}. DDR-based buffering is also relevant when full-frame storage exceeds available on-chip memory \cite{Sun2021MicroBlazeVideoProcessing,Xilinx2024MIG}. Compared with works that focus only on CNN acceleration or only on video streaming, this paper focuses on a fixed-point CNN accelerator while briefly considering its integration with camera input, DDR3 frame buffering, ROI processing, argmax, and VGA output.
+
+\section{Proposed System}
+
+\subsection{CNN Architecture}
+
+The implemented model is a compact CNN for MNIST image classification. The input is a $28 \times 28$ grayscale image. The network consists of three convolution blocks, each followed by ReLU activation and max pooling, followed by a flatten stage, two fully connected layers, and an argmax classifier. A softmax layer is not required in hardware because the predicted class can be obtained by selecting the largest output score.
+
+\begin{table}[htbp]
+\centering
+\caption{CNN architecture}
+\label{tab:cnn_architecture}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Stage} & \textbf{Input} & \textbf{Output} \\
+\hline
+Input & -- & $28 \times 28 \times 1$ \\
+\hline
+Conv1 + ReLU & $28 \times 28 \times 1$ & $26 \times 26 \times 8$ \\
+\hline
+Pool1 & $26 \times 26 \times 8$ & $13 \times 13 \times 8$ \\
+\hline
+Conv2 + ReLU & $13 \times 13 \times 8$ & $11 \times 11 \times 16$ \\
+\hline
+Pool2 & $11 \times 11 \times 16$ & $5 \times 5 \times 16$ \\
+\hline
+Conv3 + ReLU & $5 \times 5 \times 16$ & $3 \times 3 \times 32$ \\
+\hline
+Pool3 & $3 \times 3 \times 32$ & $1 \times 1 \times 32$ \\
+\hline
+Flatten & $1 \times 1 \times 32$ & 32 \\
+\hline
+FC1 + ReLU & 32 & 16 \\
+\hline
+FC2 & 16 & 10 \\
+\hline
+Argmax & 10 & 1 class \\
+\hline
+\end{tabular}
+\end{table}
+
+The model contains 6586 trainable parameters. The convolution layers contain 72, 1152, and 4608 weights, respectively, while the fully connected layers contain 512 and 160 weights. This compact structure is selected so that the CNN can be mapped to the available resources of the Arty A7-100T FPGA.
+
+\subsection{Fixed-Point Representation}
+
+The Python model is trained using floating-point arithmetic, while the Verilog implementation uses 16-bit fixed-point arithmetic. The selected format is Q2.14, which uses two bits for the integer part including the sign bit and 14 bits for the fractional part. This format is suitable because the trained weights and biases remain within the representable range $[-2,2)$ and do not show saturation after quantization.
+
+The conversion from floating-point to fixed-point is defined as
+
+\begin{equation}
+x_{fixed} = round(x_{float} \times 2^F)
+\end{equation}
+
+and the approximate floating-point value represented by the fixed-point number is
+
+\begin{equation}
+x_{float} \approx \frac{x_{fixed}}{2^F}.
+\end{equation}
+
+In this implementation, $F=14$. Fixed-point representation reduces hardware complexity compared with floating-point arithmetic, but it introduces numerical differences due to quantization, rounding, accumulated MAC operations, and bit truncation. Therefore, the Verilog output must be compared against the Python reference output to verify the behavior of the hardware implementation.
+
+\subsection{FPGA Accelerator Architecture}
+
+The main computation in the accelerator is convolution, which is implemented using MAC operations. A $3 \times 3$ window reconstruction block forms the input window required by each convolution layer. The window values are multiplied by fixed-point weights and accumulated with the corresponding bias. ReLU is implemented using a comparison against zero, while max pooling is implemented using comparator logic.
+
+The accelerator uses a combination of parallelism and time-multiplexing. Conv1 is implemented with higher parallelism because it has one input channel and eight output channels. Conv2 and Conv3 use time-multiplexing to reuse MAC resources across output channels. This strategy reduces DSP pressure while increasing the number of cycles required to complete deeper layers.
+
+\begin{table}[htbp]
+\centering
+\caption{Target computation mapping}
+\label{tab:target_mapping}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Layer} & \textbf{Input} & \textbf{Output} & \textbf{Target DSP} \\
+\hline
+Conv1 & 1 channel & 8 channels & 72 \\
+\hline
+Conv2 & 8 channels & 16 channels & 72 \\
+\hline
+Conv3 & 16 channels & 32 channels & 72 \\
+\hline
+FC1 & 32 features & 16 features & 8 \\
+\hline
+FC2 & 16 features & 10 classes & 10 \\
+\hline
+\end{tabular}
+\end{table}
+
+Pipeline registers are inserted to reduce long combinational paths in the MAC and accumulation stages. Each processing block is controlled by an FSM and connected using valid-ready handshaking. FIFO buffers are used between layers to maintain data flow when different blocks require different processing cycles.
+
+\subsection{System Integration}
+
+The CNN accelerator is integrated with a supporting embedded vision system. The system includes an OV7670 camera as the image source, DDR3 SDRAM as a double frame buffer, an ROI module, the CNN accelerator, an argmax module, and VGA output. The camera, DDR, and VGA components support image acquisition and display, while the main contribution of this paper remains the fixed-point CNN accelerator.
+
+\section{Experimental Setup}
+
+The experiment is conducted on a Digilent Arty A7-100T FPGA board. The CNN model is trained in Python using the MNIST dataset, which consists of $28 \times 28$ grayscale digit images \cite{Lecun1998GradientBasedLearning,KaggleMNISTDataset}. The trained weights and biases are quantized to Q2.14 fixed-point format and stored as Verilog memory files. The hardware implementation is described in Verilog, simulated using Icarus Verilog, and implemented using Vivado.
+
+\begin{table}[htbp]
+\centering
+\caption{Experimental setup}
+\label{tab:experimental_setup}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.30\columnwidth}|>{\raggedright\arraybackslash}p{0.52\columnwidth}|}
+\hline
+\textbf{Item} & \textbf{Configuration} \\
+\hline
+FPGA board & Digilent Arty A7-100T \\
+\hline
+Dataset & MNIST grayscale image dataset \\
+\hline
+Input size & $28 \times 28$ pixels \\
+\hline
+Software reference & Python CNN model \\
+\hline
+Hardware implementation & Verilog RTL \\
+\hline
+Fixed-point format & Q2.14, signed 16-bit \\
+\hline
+Clock frequency & 100 MHz \\
+\hline
+Simulation tool & Icarus Verilog \\
+\hline
+Implementation tool & Vivado \\
+\hline
+Evaluation metrics & Accuracy, numerical difference, resource, timing, latency \\
+\hline
+\end{tabular}
+\end{table}
+
+The verification compares Python and Verilog outputs at several CNN stages. The comparison is performed layer by layer to observe whether fixed-point numerical differences affect the final classification result. The implementation is also evaluated based on LUT, FF, BRAM, and DSP utilization, timing closure, inference latency, throughput, and estimated power.
+
+\section{Results and Discussion}
+
+\subsection{Functional Verification}
+
+Functional verification is performed by comparing the Python reference output and the Verilog fixed-point simulation output. The comparison is conducted across convolution, pooling, dense, and argmax stages. Numerical differences are expected because the Verilog design uses fixed-point arithmetic, while the reference model originates from the floating-point Python model.
+
+\begin{figure}[htbp]
+\centerline{\safeincludegraphics[width=0.48\textwidth]{gambar/bit-stream-layer-bit-diff.png}}
+\caption{Layer-wise bit difference between Python reference output and Verilog fixed-point implementation.}
+\label{fig:bit_diff_layer}
+\end{figure}
+
+Fig.~\ref{fig:bit_diff_layer} is used to observe the accumulated bit-level difference across CNN layers. The difference is mainly caused by fixed-point quantization, rounding, bit truncation, and repeated MAC operations. In deeper layers, the difference can become more visible because the feature maps have passed through more arithmetic stages. However, the main functional criterion is whether the final argmax result remains consistent with the Python reference output.
+
+Layer-wise evaluation in the thesis shows that the early convolution and pooling blocks produce outputs that remain close to the Python reference. The numerical difference becomes more visible in deeper convolution blocks because the number of MAC operations increases and previous quantization effects are accumulated. In the dense stages, the numerical difference does not necessarily continue to increase toward the final class score. Therefore, the fixed-point deviation must be evaluated together with the final argmax behavior rather than only from internal feature-map differences.
+
+\subsection{Accuracy Evaluation}
+
+The Python model reaches 97.2\% accuracy in the model evaluation stage. The Verilog fixed-point implementation is evaluated using 100 samples per label and compared against the Python reference behavior for the same inference flow. Because the Python accuracy and Verilog simulation accuracy are evaluated on different scopes, the comparison should be interpreted as an implementation consistency check rather than a strict one-to-one benchmark over an identical test set.
+
+\begin{figure}[htbp]
+\centerline{\safeincludegraphics[width=0.48\textwidth]{gambar/accuracy-verilog-python.png}}
+\caption{Accuracy comparison between Python reference model and Verilog fixed-point implementation.}
+\label{fig:accuracy_comparison}
+\end{figure}
+
+Fig.~\ref{fig:accuracy_comparison} summarizes the comparison between the Python reference model and the Verilog fixed-point implementation. On the evaluated Verilog samples, the accuracy is within the range of 0.95 to 1.00, with an average of approximately 98.1\%. The argmax output remains consistent with the Python baseline for the evaluated samples. This result indicates that the fixed-point numerical differences observed in intermediate layers do not significantly alter the final classification decision in the tested scenario.
+
+\subsection{Resource Utilization}
+
+Table~\ref{tab:resource_cnn} shows the resource utilization of the CNN accelerator. The accelerator fits on the Arty A7-100T FPGA, but DSP utilization is very high because convolution and dense layers are dominated by MAC operations.
+
+\begin{table}[htbp]
+\centering
+\caption{CNN accelerator resource utilization}
+\label{tab:resource_cnn}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Resource} & \textbf{Used} & \textbf{Utilization} \\
+\hline
+LUT & 13,742 & 22.11\% \\
+\hline
+Flip-Flop & 27,135 & 21.40\% \\
+\hline
+Block RAM & 18 & 13.33\% \\
+\hline
+DSP Slice & 232 DSP48E1 & 97.91\% \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:resource_full} shows the resource utilization after system integration. The integrated design uses more LUTs, FFs, and BRAMs because it includes additional buffering, control logic, and system-level interconnection. DSP utilization increases to 235 DSP48E1 slices, leaving only a very small DSP margin.
+
+\begin{table}[htbp]
+\centering
+\caption{Integrated system resource utilization}
+\label{tab:resource_full}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Resource} & \textbf{Used} & \textbf{Utilization} \\
+\hline
+LUT & 20,755 & 32.74\% \\
+\hline
+Flip-Flop & 34,502 & 27.21\% \\
+\hline
+Block RAM & 19.5 & 14.44\% \\
+\hline
+DSP Slice & 235 DSP48E1 & 97.92\% \\
+\hline
+\end{tabular}
+\end{table}
+
+The result shows that DSP slices are the main implementation constraint. LUTs and FFs are used for FSMs, valid-ready control, pipeline registers, shift registers, FIFO interfaces, and other control logic. BRAM is used for buffering and memory-related structures. The high DSP utilization indicates that further model expansion or additional parallelism would require more aggressive time-multiplexing, channel reduction, or architectural simplification.
+
+\subsection{Timing and Latency}
+
+The CNN accelerator meets timing after implementation. The routing result reports no conflict nets, no unrouted nets, and no partially routed nets. The CNN accelerator timing result shows WNS of 0.121 ns, TNS of 0.00 ns, WHS of 0.010 ns, and WBSS of 0.00 ns. The integrated system also meets timing with WNS of 0.177 ns, TNS of 0.00 ns, WHS of 0.012 ns, and WBSS of 0.00 ns. These results indicate that the use of pipeline registers and controlled datapath structure is sufficient to close timing at the target clock frequency.
+
+\begin{table}[htbp]
+\centering
+\caption{CNN accelerator latency}
+\label{tab:latency}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Stage} & \textbf{Clock Cycles} & \textbf{Latency at 100 MHz} \\
+\hline
+Block 1 output & 98 & 0.98 $\mu$s \\
+\hline
+Block 2 output & 545 & 5.45 $\mu$s \\
+\hline
+Frame done & 788 & 7.88 $\mu$s \\
+\hline
+Block 3 output & 2457 & 24.57 $\mu$s \\
+\hline
+Dense output & 3802 & 38.02 $\mu$s \\
+\hline
+\end{tabular}
+\end{table}
+
+The final CNN output is produced after 3802 clock cycles. At 100 MHz, this corresponds to 38.02 $\mu$s. The inference throughput is calculated as
+
+\begin{equation}
+\begin{aligned}
+Throughput &=
+\frac{1}{38.02 \times 10^{-6}}\\
+&= 26302 \ \text{inferences/s}.
+\end{aligned}
+\end{equation}
+
+The latency increases in deeper blocks because the number of channels, filters, and MAC operations increases. Pipeline registers help reduce critical paths, while time-multiplexing allows the design to fit within the available DSP resources. The integrated system has an estimated total on-chip power of 1.099 W. Since this value is obtained from the implementation tool, direct board-level power measurement is recommended for future validation.
+
+\section{Conclusion}
+
+This paper presented a 16-bit fixed-point CNN accelerator implemented on FPGA for image classification. The design maps a Python-trained CNN model to Verilog using Q2.14 representation, MAC-based convolution, $3 \times 3$ window reconstruction, pipelining, time-multiplexing, FIFO buffering, and valid-ready streaming. Python--Verilog verification shows that fixed-point numerical differences appear across CNN layers due to quantization, rounding, truncation, and accumulated MAC operations, but the final argmax result remains consistent with the Python baseline for the evaluated samples. The accelerator produces an output in 3802 clock cycles or 38.02 $\mu$s at 100 MHz, corresponding to approximately 26302 inferences/s. The integrated system uses 235 of 240 available DSP48E1 slices and has an estimated total on-chip power of 1.099 W. These results show that the design is feasible on the target FPGA, although DSP availability becomes the main constraint for further model expansion or increased parallelism.
+
+\section*{Acknowledgment}
+
+The author would like to thank the Department of Electrical and Information Engineering, Universitas Gadjah Mada, for providing academic support and facilities during the development of this research. The author also thanks the supervisors and colleagues who provided guidance and feedback throughout the implementation and evaluation process.
+
+\bibliography{references}{}
+\bibliographystyle{IEEEtran}
+
+
+\end{document}
