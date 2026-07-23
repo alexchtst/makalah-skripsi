@@ -1,14 +1,14 @@
 # Fdb version 3
-["bibtex main"] 1782426068 "main.aux" "main.bbl" "main" 1782426285
+["bibtex main"] 1784786178 "main.aux" "main.bbl" "main" 1784786333
   "/usr/share/texlive/texmf-dist/bibtex/bst/ieeetran/IEEEtran.bst" 1440712899 57748 7c8250ecf02814ce6ddc0cdbb63df1dd ""
-  "main.aux" 1782426285 4400 3d344b6bf41275d7de769d4e20631be4 "pdflatex"
-  "references.bib" 1782422764 27073 a6c9151bb0064bd050b604f9a59989ac ""
+  "main.aux" 1784786332 4400 3d344b6bf41275d7de769d4e20631be4 "pdflatex"
+  "references.bib" 1784786177 27073 a6c9151bb0064bd050b604f9a59989ac ""
   (generated)
   "main.bbl"
   "main.blg"
-["pdflatex"] 1782426284 "/home/ach/skripsi/template-makalah-latex-dteti/main.tex" "main.pdf" "main" 1782426285
+["pdflatex"] 1784786332 "/home/ach/skripsi/new-revised-naskah/paper-ach/main.tex" "main.pdf" "main" 1784786333
   "/etc/texmf/web2c/texmf.cnf" 1776988413 475 c0e671620eb5563b2130f56340a5fde8 ""
-  "/home/ach/skripsi/template-makalah-latex-dteti/main.tex" 1782426284 20642 b0baa50eb014d8a0766f169ab27fe3f5 ""
+  "/home/ach/skripsi/new-revised-naskah/paper-ach/main.tex" 1784786332 20642 8eddd9133d2bf8a7eab23a38ba562e9f ""
   "/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc" 1165713224 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/adobe/times/ptmb7t.tfm" 1136768653 2172 fd0c924230362ff848a33632ed45dc23 ""
@@ -93,11 +93,11 @@
   "/usr/share/texmf/web2c/texmf.cnf" 1644012257 39432 7155514e09a3d69036fac785183a21c2 ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1777194581 4379155 98693266ff65f58d9f98aff394de12d2 ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1777194626 2799547 36366121781a3c1a905565cb5fe66fd6 ""
-  "IEEEtran.cls" 1782406330 281957 5b2e4fa15b0f7eabb840ebf67df4c0f7 ""
+  "IEEEtran.cls" 1784779685 281957 5b2e4fa15b0f7eabb840ebf67df4c0f7 ""
   "gambar/bit-stream-layer-bit-diff.png" 1782424320 177139 4265388b01c3a70f2dd9cc297eb5196d ""
-  "main.aux" 1782426285 4400 3d344b6bf41275d7de769d4e20631be4 "pdflatex"
-  "main.bbl" 1782426068 9054 59b89e27c88975432fedf1a1e5f11a98 "bibtex main"
-  "main.tex" 1782426284 20642 b0baa50eb014d8a0766f169ab27fe3f5 ""
+  "main.aux" 1784786332 4400 3d344b6bf41275d7de769d4e20631be4 "pdflatex"
+  "main.bbl" 1784786178 9054 59b89e27c88975432fedf1a1e5f11a98 "bibtex main"
+  "main.tex" 1784786332 20642 8eddd9133d2bf8a7eab23a38ba562e9f ""
   (generated)
   "main.aux"
   "main.log"
